@@ -1,4 +1,4 @@
-﻿package ir.jrweb.cardpay
+package ir.jrweb.cardpay
 
 import android.Manifest
 import android.content.Intent
@@ -160,7 +160,7 @@ fun LogsScreen(prefs: PrefsManager, hasPermission: Boolean, onRequestPerm: () ->
                             Text(item.optString("time"), color = Color.Gray, fontSize = 12.sp)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("مبلغ: ${item.optLong("amount")} تومان", color = BrandOrange, fontWeight = FontWeight.Bold)
+                        Text("مبلغ: ${item.optLong("amount")} ریال", color = BrandOrange, fontWeight = FontWeight.Bold)
                         Text("وضعیت: ${item.optString("status")}", fontSize = 13.sp, color = Color.DarkGray)
                         Text(item.optString("snippet"), fontSize = 12.sp, color = Color.Gray)
                     }
@@ -177,7 +177,7 @@ fun SettingsScreen(prefs: PrefsManager) {
     var secretKey by remember { mutableStateOf(prefs.secretKey) }
     var allowedSenders by remember { mutableStateOf(prefs.allowedSenders) }
     var depositKeywords by remember { mutableStateOf(prefs.depositKeywords) }
-    var isRial by remember { mutableStateOf(prefs.currencyIsRial) }
+    var smsIsToman by remember { mutableStateOf(prefs.smsIsToman) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -216,8 +216,8 @@ fun SettingsScreen(prefs: PrefsManager) {
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = isRial, onCheckedChange = { isRial = it })
-            Text("پیامک‌های بانک به ریال هستند (تبدیل خودکار به تومان)")
+            Checkbox(checked = smsIsToman, onCheckedChange = { smsIsToman = it })
+            Text("بانک من پیامک را به تومان می‌فرستد (در حالت عادی خاموش باشد)")
         }
 
         Button(
@@ -227,7 +227,7 @@ fun SettingsScreen(prefs: PrefsManager) {
                 prefs.secretKey = secretKey
                 prefs.allowedSenders = allowedSenders
                 prefs.depositKeywords = depositKeywords
-                prefs.currencyIsRial = isRial
+                prefs.smsIsToman = smsIsToman
                 Toast.makeText(context, "تنظیمات با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
             },
             colors = ButtonDefaults.buttonColors(containerColor = BrandOrange),
@@ -260,7 +260,7 @@ fun GuideScreen() {
         Text("۱. ابتدا افزونه کارت به کارت JRweb را روی وردپرس نصب و فعال کنید.")
         Text("۲. در پیشخوان وردپرس، وارد منوی «کارت به کارت JRweb» شوید و کلید امنیتی (Secret Key) را کپی کنید.")
         Text("۳. در تب «تنظیمات اتصال» همین برنامه، آدرس سایت خود را وارد کنید (برنامه به صورت خودکار آدرس را استانداردسازی می‌کند).")
-        Text("۴. سرشماره‌های پیامکی بانک خود (مثلاً +982000 یا نام بانک) را وارد کنید تا پیامک‌های متفرقه بررسی نشوند.")
+        Text("۴. سرشماره‌های پیامکی بانک خود (مثلاً 09999987641 یا +982000 یا نام بانک) را وارد کنید تا پیامک‌های متفرقه بررسی نشوند.")
         Text("۵. کلمات کلیدی واریز (مانند واریز، نشست، افزایش) را تنظیم کنید. هر کلمه جدیدی را می‌توانید با ویرگول اضافه نمایید.")
         Text("۶. در تنظیمات باتری گوشی، برنامه JRweb Card Pay را در حالت بدون محدودیت (Unrestricted) قرار دهید تا در پس‌زمینه بسته نشود.")
         Spacer(Modifier.height(12.dp))
