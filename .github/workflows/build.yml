@@ -18,6 +18,10 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkey -v -keystore app/jrweb-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias jrwebkey -storepass "JRweb@2026Pass" -keypass "JRweb@2026Pass" -dname "CN=JRweb, OU=Dev, O=JRweb, L=Tehran, S=Tehran, C=IR"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
