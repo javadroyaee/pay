@@ -1,4 +1,4 @@
-﻿package ir.jrweb.cardpay
+package ir.jrweb.cardpay
 
 import android.content.Context
 import org.json.JSONArray
@@ -18,18 +18,18 @@ class PrefsManager(context: Context) {
         set(value) = prefs.edit().putString("secret_key", value.trim()).apply()
 
     var allowedSenders: String
-        get() = prefs.getString("allowed_senders", "+982000,983000,BLU,MELLI,MELLAT,SAMAN,PASARGAD") ?: ""
+        get() = prefs.getString("allowed_senders", "09999987641,+982000,983000,BLU,MELLI,MELLAT,SAMAN,PASARGAD") ?: ""
         set(value) = prefs.edit().putString("allowed_senders", value.trim()).apply()
 
     var depositKeywords: String
         get() = prefs.getString("deposit_keywords", "واریز,نشست,افزایش,انتقال به,به حساب") ?: ""
         set(value) = prefs.edit().putString("deposit_keywords", value.trim()).apply()
 
-    var currencyIsRial: Boolean
-        get() = prefs.getBoolean("currency_rial", true)
-        set(value) = prefs.edit().putBoolean("currency_rial", value).apply()
+    // پیش‌فرض false است تا مبلغ پیامک بانکی دقیقاً به ریال (مطابق با افزونه وردپرس) ارسال شود
+    var smsIsToman: Boolean
+        get() = prefs.getBoolean("sms_is_toman", false)
+        set(value) = prefs.edit().putBoolean("sms_is_toman", value).apply()
 
-    // نرمال‌سازی هوشمند آدرس سایت به هر فرمتی که کاربر وارد کند
     fun normalizeUrl(raw: String): String {
         var url = raw.trim()
         if (url.isEmpty()) return ""
@@ -48,11 +48,11 @@ class PrefsManager(context: Context) {
         return if (base.isNotEmpty()) "$base/wp-json/jrweb-card/v1/verify-sms" else ""
     }
 
-    fun addLog(sender: String, amount: Long, status: String, snippet: String) {
+    fun addLog(sender: String, amountRial: Long, status: String, snippet: String) {
         val arr = JSONArray(prefs.getString("sms_logs", "[]"))
         val obj = JSONObject().apply {
             put("sender", sender)
-            put("amount", amount)
+            put("amount", amountRial)
             put("status", status)
             put("snippet", snippet.take(60))
             put("time", java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date()))
