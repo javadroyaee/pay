@@ -1,4 +1,4 @@
-﻿package ir.jrweb.cardpay
+package ir.jrweb.cardpay
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,19 +15,24 @@ class SmsReceiver : BroadcastReceiver() {
         if (messages.isEmpty()) return
 
         val sender = messages[0].originatingAddress ?: return
-        val fullBody = messages.joinToString("") { it.messageBody ?: "" }
+        val fullBody = messages.joinToString("\n") { it.messageBody ?: "" }
 
         val prefs = PrefsManager(context)
         if (prefs.siteUrl.isEmpty() || prefs.secretKey.isEmpty()) return
 
-        // 1. بررسی سرشماره در لیست مجاز
-        val allowedList = prefs.allowedSenders.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        val cleanSender = sender.trim().lowercase()
-        val isSenderAllowed = allowedList.isEmpty() || allowedList.any { cleanSender.contains(it) || it.contains(cleanSender) }
+        // استانداردسازی شماره فرستنده (حذف فاصله‌ها و تبدیل +98 به 0)
+        val cleanSender = normalizePhone(sender)
+        val allowedList = prefs.allowedSenders
+            .split(",")
+            .map { normalizePhone(it) }
+            .filter { it.isNotEmpty() }
+
+        val isSenderAllowed = allowedList.isEmpty() || allowedList.any {
+            cleanSender.contains(it) || it.contains(cleanSender)
+        }
 
         if (!isSenderAllowed) return
 
-        // 2. تبدیل اعداد فارسی/عربی به انگلیسی و بررسی کلمات کلیدی واریز
         val normalizedBody = convertPersianDigits(fullBody)
         val keywords = prefs.depositKeywords.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         val hasKeyword = keywords.any { normalizedBody.contains(it) }
@@ -37,22 +42,19 @@ class SmsReceiver : BroadcastReceiver() {
             return
         }
 
-        // 3. استخراج مبلغ واریزی
         val extractedAmount = extractAmount(normalizedBody, keywords)
         if (extractedAmount <= 0) {
             prefs.addLog(sender, 0, "خطا در تشخیص مبلغ", fullBody)
             return
         }
 
-        // تبدیل ریال به تومان در صورت نیاز
-        val finalToman = if (prefs.currencyIsRial && extractedAmount >= 10000) extractedAmount / 10 else extractedAmount
+        val finalRial = if (prefs.smsIsToman) extractedAmount * 10 else extractedAmount
 
-        prefs.addLog(sender, finalToman, "در صف ارسال به سایت...", fullBody)
+        prefs.addLog(sender, finalRial, "در صف ارسال به سایت...", fullBody)
 
-        // 4. ارسال در پس‌زمینه با صف تلاش مجدد (WorkManager)
         val data = workDataOf(
             "sender" to sender,
-            "amount" to finalToman,
+            "amount" to finalRial,
             "raw_text" to fullBody
         )
 
@@ -69,6 +71,16 @@ class SmsReceiver : BroadcastReceiver() {
         WorkManager.getInstance(context).enqueue(uploadRequest)
     }
 
+    private fun normalizePhone(raw: String): String {
+        var s = convertPersianDigits(raw).replace(" ", "").replace("-", "").trim().lowercase()
+        if (s.startsWith("+98")) {
+            s = "0" + s.substring(3)
+        } else if (s.startsWith("0098")) {
+            s = "0" + s.substring(4)
+        }
+        return s
+    }
+
     private fun convertPersianDigits(input: String): String {
         val persian = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
         val arabic = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
@@ -81,19 +93,24 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private fun extractAmount(text: String, keywords: List<String>): Long {
-        val regex = Regex("""(\d{1,3}(?:,\d{3})+|\d{4,})""")
-        val matches = regex.findAll(text).toList()
-        if (matches.isEmpty()) return 0
+        // بخش مربوط به "موجودی" یا "مانده" را جدا می‌کنیم تا مبلغ واریز با موجودی حساب اشتباه نشود
+        val relevantText = text.split("موجودی", "مانده").firstOrNull() ?: text
 
-        // اولویت با عددی است که نزدیک‌ترین فاصله را با کلمه کلیدی واریز دارد (تا با موجودی حساب اشتباه نشود)
+        // تشخیص عدد حتی اگر مستقیماً به حروف فارسی مثل "100,020ریال" چسبیده باشد
+        val regex = Regex("""(\d{1,3}(?:,\d{3})+|\d{3,})""")
+        val matches = regex.findAll(relevantText).toList()
+
+        // اگر در بخش اول عددی نبود، کل متن را بگرد
+        val targetMatches = if (matches.isNotEmpty()) matches else regex.findAll(text).toList()
+        if (targetMatches.isEmpty()) return 0
+
         var bestAmount = 0L
         var minDistance = Int.MAX_VALUE
 
-        for (match in matches) {
+        for (match in targetMatches) {
             val numStr = match.value.replace(",", "")
             val numVal = numStr.toLongOrNull() ?: continue
-            // نادیده گرفتن شماره حساب یا کارت‌های خیلی طولانی
-            if (numStr.length > 11) continue
+            if (numStr.length > 12) continue
 
             for (kw in keywords) {
                 val kwIndex = text.indexOf(kw)
